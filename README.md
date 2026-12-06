@@ -1,2 +1,64 @@
-# rasa-ai
-Rasa AI — Persian-first AI assistant for chat, coding, audio, and short-form video creation.
+# Rasa AI — شروع توسعه
+
+راسا یک دستیار فارسی‌محور برای گفتگو، کمک برنامه‌نویسی، تولید/تبدیل صوت و ساخت ویدئوی کوتاه است. این مخزن تازه ساخته شده و در زمان شروع، کد برنامهٔ قبلی در آن وجود نداشت؛ بنابراین این commit یک هستهٔ backend قابل توسعه و قابل آزمایش ایجاد می‌کند، نه اصلاح کد موجود.
+
+## وضعیت قابلیت‌ها
+
+- **چت و کدنویسی:** اتصال به API سازگار با قالب OpenAI Chat Completions؛ کدنویسی از مسیر جداگانه با دستورالعمل پاسخ دقیق، تست و توضیح تغییرات.
+- **صوت:** تولید گفتار و رونویسی فایل صوتی از طریق API سازگار با قالب OpenAI.
+- **ویدئوی Reels:** آداپتور REST عمومی با قرارداد مشخص در پایین. برای فعال شدن، باید سرویس تولید ویدئو و نشانی آن تنظیم شود؛ این مخزن خودش مدل ویدئوساز یا GPU میزبانی نمی‌کند.
+- **اپلیکیشن Windows/Android، لوگو، موتور جست‌وجوی مستقل و رابط کاربری:** هنوز پیاده‌سازی نشده‌اند.
+
+## اجرای محلی
+
+نیازمند Python 3.11 یا جدیدتر:
+
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload
+```
+
+در Windows اگر `cp` در دسترس نیست، `.env.example` را دستی با نام `.env` کپی کنید. مستندات API در `http://127.0.0.1:8000/docs` و وضعیت سرویس در `/health` است.
+
+## پیکربندی
+
+مقادیر را در `backend/.env` قرار دهید. کلید واقعی را commit نکنید.
+
+- `AI_API_KEY`: کلید ارائه‌دهندهٔ چت/کدنویسی/صوت
+- `AI_BASE_URL`: ریشهٔ API سازگار، پیش‌فرض `https://api.openai.com/v1`
+- `CHAT_MODEL`, `CODE_MODEL`, `TTS_MODEL`, `STT_MODEL`: نام مدل‌های موجود در ارائه‌دهندهٔ شما
+- `VIDEO_PROVIDER_URL`, `VIDEO_PROVIDER_API_KEY`: سرویس ویدئو
+- `APP_API_KEY`: محافظت اختیاری API؛ برای هر deployment عمومی حتماً تنظیم شود
+
+سازگاری APIها به سرویس انتخاب‌شده بستگی دارد؛ نام مدل و پشتیبانی از endpoint صوتی را با ارائه‌دهنده بررسی کنید.
+
+## API
+
+- `GET /health` — سلامت برنامه
+- `GET /v1/capabilities` — وضعیت پیکربندی قابلیت‌ها، بدون افشای کلیدها
+- `POST /v1/chat` — چت با `messages: [{role, content}]`
+- `POST /v1/code` — کمک برنامه‌نویسی با `task`, `language` و زمینهٔ اختیاری
+- `POST /v1/audio/speech` — دریافت صوت به‌صورت باینری؛ ورودی `input`, `voice`, `format`
+- `POST /v1/audio/transcriptions` — بارگذاری فایل صوتی با multipart و فیلد `file`
+- `POST /v1/video/reels` — ارسال `prompt`, `duration_seconds` (حداکثر ۶۰) و `aspect_ratio` (پیش‌فرض 9:16)
+
+### قرارداد سرویس ویدئو
+
+راسا درخواست JSON شامل `prompt`, `duration_seconds`, `aspect_ratio` و `style` را به `VIDEO_PROVIDER_URL` می‌فرستد و در صورت تنظیم کلید، `Authorization: Bearer ...` اضافه می‌کند. سرویس باید JSON پاسخ دهد؛ پاسخ job با شناسه یا پاسخ نهایی دارای URL ویدئو قابل قبول است. قرارداد خاص هر ارائه‌دهنده ممکن است متفاوت باشد، پس در صورت نیاز آداپتور `app/providers.py` را با API رسمی همان سرویس تطبیق دهید. تا زمانی که این تنظیمات انجام نشود، endpoint ویدئو با خطای روشن 503 پاسخ می‌دهد.
+
+## تست
+
+```bash
+cd backend
+pip install -r requirements.txt
+pytest
+```
+
+## پیش از انتشار عمومی
+
+تنظیم `APP_API_KEY` به‌تنهایی جایگزین احراز هویت کاربر، سهمیه‌بندی، پایگاه داده و سامانهٔ مدیریت کلیدها نیست. قبل از ارائهٔ عمومی، احراز هویت کاربران، محدودیت مصرف، ثبت امن رخدادها، سیاست حریم خصوصی، مدیریت فایل موقت و محافظت در برابر هزینهٔ ناخواسته را اضافه کنید. این هسته فعلاً دادهٔ گفتگو را ذخیره نمی‌کند.
